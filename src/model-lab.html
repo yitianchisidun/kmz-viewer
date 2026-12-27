@@ -1,0 +1,67 @@
+<dialog id="modelLab" aria-labelledby="labTitle">
+  <div class="labHeader">
+    <strong id="labTitle"><i data-icon="Box"></i>机模测试</strong>
+    <div class="labSwitch" id="labModel" role="group" aria-label="选择测试机型">
+      <button data-model="4TD">M4TD</button><button data-model="4D">M4D</button><button data-model="3TD">M3TD</button><button data-model="3D">M3D</button>
+    </div>
+    <small>本地模拟</small>
+    <button id="labReset" title="恢复姿态、焦距和观察角度"><i data-icon="RotateCcw"></i>复位</button>
+    <button id="labExit"><i data-icon="X"></i>退出测试</button>
+  </div>
+  <div class="labGrid">
+    <section class="labMain">
+      <div id="labStage">
+        <div class="labFloat"><div class="labSwitch"><button id="labWhole">整机</button><button id="labCloseup">云台特写</button></div>
+        <button id="labMotor" aria-pressed="false"><i data-icon="RefreshCcw"></i>旋翼</button>
+        <span id="labSource"></span></div>
+        <div id="labOrbit" title="拖动旋转 · 滚轮缩放 · 双击复位"></div>
+        <div class="labZoom">
+          <button id="labHome" aria-label="恢复观察角度" title="恢复观察角度"><i data-icon="LocateFixed"></i></button>
+          <button id="labPlus" aria-label="放大机模"><i data-icon="Plus"></i></button>
+          <button id="labMinus" aria-label="缩小机模"><i data-icon="Minus"></i></button>
+        </div>
+        <div id="labTelemetry">
+          <span>机头朝向<b></b></span><span>机身俯仰<b></b></span><span>机身横滚<b></b></span>
+          <span>云台俯仰轴<b></b></span><span>云台横滚轴<b></b></span>
+        </div>
+      </div>
+      <div class="labDemo panel">
+        <div><button class="primary" id="labDemo"></button><b id="labStep"></b><button id="labStop" hidden title="停止演示" aria-label="停止演示"><i data-icon="Square"></i></button><output id="labTime"></output></div>
+        <ol id="labSequence"></ol>
+      </div>
+    </section>
+    <section id="labPanel" class="panel" aria-label="机模控制">
+      <div id="labMonitor">
+        <canvas id="labScene" width="800" height="450" aria-label="云台模拟取景"></canvas>
+        <span class="labLive">模拟取景</span><span id="labRecTime" hidden></span>
+        <i id="labReticle"></i><span id="labOptics"></span><span id="labEvent" hidden></span>
+        <button id="labExpand" title="放大取景" aria-label="放大取景"><i data-icon="Maximize2"></i></button>
+      </div>
+      <div class="labCapture">
+        <button id="labShoot" class="primary"><i data-icon="Camera"></i>拍照</button>
+        <button id="labRecord" title="录制模拟取景，最长 60 秒"><i data-icon="Video"></i>录像</button>
+        <button id="labMedia" aria-label="查看模拟相册" title="本窗口保留最近 12 项"><i data-icon="Images"></i>相册 <span>0</span></button>
+      </div>
+      <div id="labInputs">
+        <div class="labGroup"><b><i data-icon="ZoomIn"></i>等效焦距</b><output id="labFocalValue"></output></div>
+        <input type="range" id="labFocal" min="24" max="168" step="1" aria-label="等效焦距">
+        <div class="labPresets" id="labLenses"></div>
+        <div class="labGroup"><b><i data-icon="ScanLine"></i>云台俯仰</b><output id="labPitchValue" title="目标角度，实际角度见取景画面"></output></div>
+        <input type="range" id="labPitch" min="-90" max="90" aria-label="云台俯仰">
+        <div class="labPresets" id="labAngles"><button data-pitch="-90">俯视</button><button data-pitch="0">水平</button><button id="labUp">仰视</button></div>
+        <div class="labGroup"><b><i data-icon="Rotate3d"></i>机身姿态</b><button id="labLevel" title="机身俯仰和横滚归零">调平</button></div>
+        <div class="labAxes">
+          <label for="labYaw">偏航</label><input id="labYaw" type="range" min="-180" max="180"><output id="labYawValue"></output>
+          <label for="labBodyPitch">俯仰</label><input id="labBodyPitch" type="range" min="-25" max="25"><output id="labBodyPitchValue"></output>
+          <label for="labBodyRoll">横滚</label><input id="labBodyRoll" type="range" min="-25" max="25"><output id="labBodyRollValue"></output>
+        </div>
+      </div>
+    </section>
+  </div>
+  <dialog id="labGallery" aria-label="模拟相册">
+    <div><strong>模拟相册</strong><span id="labPage"></span><button id="labDismiss" aria-label="关闭相册"><i data-icon="X"></i></button></div>
+    <img id="labImage" alt="模拟拍摄画面"><canvas id="labMovie" width="800" height="450" hidden aria-label="录像回看"></canvas>
+    <div id="labTransport" hidden><button id="labPlay" aria-label="播放录像"></button><input type="range" id="labSeek" aria-label="录像进度" min="0" step="any"><output id="labElapsed"></output></div>
+    <div><button id="labEarlier" aria-label="上一张"><i data-icon="ChevronLeft"></i></button><span id="labCaption"></span><button id="labLater" aria-label="下一张"><i data-icon="ChevronRight"></i></button></div>
+  </dialog>
+</dialog>

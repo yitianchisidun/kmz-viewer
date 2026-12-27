@@ -1,0 +1,14 @@
+vendor/
+build/
+node_modules/
+*.kmz
+*.wpml
+*.kml
+*.cad
+*.step
+*.stp
+*.pem
+*.key
+.env
+.env.*
+地图数据/园区高程核查.md

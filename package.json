@@ -1,0 +1,1 @@
+{"name":"kmz-viewer","private":true,"version":"1.34.0","dependencies":{"esbuild":"0.25.12","fzstd":"0.1.1","hyparquet":"1.35.2","three":"0.180.0"}}

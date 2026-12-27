@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: https://server.arcgisonline.com https://*.is.autonavi.com; worker-src blob:; connect-src https://copernicus-dem-30m.s3.amazonaws.com https://cdn.proj.org https://zenodo.org https://data.source.coop https://tiles.openfreemap.org https://s3.amazonaws.com https://server.arcgisonline.com https://*.is.autonavi.com; base-uri 'none'; form-action 'none'">
+<title>KMZ 航线查看器</title>
+<style>/*CSS*/</style></head>
+<body>
+<header>
+  <div class="brand"><span id="logo"></span>KMZ 航线查看器</div>
+  <div id="file"><i data-icon="FileText"></i><span id="name"></span><small id="demo">示例</small><button id="aircraftTag" aria-label="查看飞行器参数"></button></div>
+  <select id="routes" aria-label="切换航线"></select>
+  <div class="tools">
+    <div class="layoutTools">
+      <button id="toggleStats" aria-label="航线概览" title="收起航线概览" aria-controls="stats" aria-expanded="true"><i data-icon="PanelTop"></i></button>
+      <button id="toggleSide" aria-label="航点侧栏" title="收起航点侧栏" aria-controls="sidebar" aria-expanded="true"><i data-icon="PanelRight"></i></button>
+    </div>
+    <button id="help" aria-label="使用说明" title="使用说明"><i data-icon="CircleHelp"></i></button>
+    <button id="openLab" title="机模测试" aria-label="机模测试"><i data-icon="Box"></i><span>机模测试</span></button>
+    <button id="export" title="导出 CSV" aria-label="导出 CSV"><i data-icon="Download"></i>导出 CSV</button>
+    <button id="open" class="primary" title="打开文件 (Ctrl+O)"><i data-icon="FolderOpen"></i>打开文件</button>
+    <input type="file" accept=".kmz,.wpml,.kml" id="input" hidden>
+  </div>
+</header>
+<div id="stats"></div>
+<main>
+  <section id="workspace">
+    <div class="panel mapbox">
+      <div id="viewport"><div id="map"></div><canvas id="world" hidden></canvas><canvas id="orbit"></canvas><canvas id="guideLines" hidden></canvas><canvas id="aircraft" hidden></canvas><canvas id="flightOverlay" hidden></canvas></div>
+      <div id="mapTools">
+        <div id="dimension"><button id="flat">2D</button><button id="space">3D</button></div>
+        <div id="layerBox">
+          <button id="layers" aria-label="切换底图" aria-expanded="false" aria-controls="baseMenu"><i data-icon="Map"></i><span id="layerName">示意地图</span><i data-icon="ChevronDown"></i></button>
+          <button id="dataLayers" aria-label="三维数据" aria-controls="sceneMenu" aria-expanded="false"><i data-icon="Box"></i><span>三维数据</span><i data-icon="ChevronDown"></i></button>
+          <div id="menu" hidden>
+            <div id="baseMenu" role="group" aria-label="底图"></div>
+            <div id="sceneMenu" role="group" aria-label="三维数据" hidden>
+              <div class="dataHeading">三维显示<span id="surfaceState"></span></div>
+              <button id="city" aria-label="地形与基础楼模" aria-pressed="false"><i data-icon="Mountain"></i>地形与基础楼模<span class="switch"></span></button>
+              <button id="relief" hidden aria-pressed="false" aria-label="地形增强"><i data-icon="Layers"></i>地形增强<span class="switch"></span></button>
+              <div id="extraLayers">
+                <div class="dataHeading">数据源</div>
+                <button id="onlineBuildings" aria-pressed="false"><i data-icon="Building2"></i>在线楼模<small>非商用</small><span class="switch"></span></button>
+                <button id="openSurvey"><i data-icon="FolderOpen"></i>本地三维数据<i data-icon="ChevronRight"></i></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <span id="reliefKey" hidden></span>
+      <div id="heightBox" title="纵横等比，地图与航线均按实际比例显示"><i data-icon="ScanLine"></i><b>1∶1</b></div>
+      <div id="mapHealth">
+        <button id="mapStatus" aria-controls="mapNote" aria-expanded="false" title="查看地图数据状态"></button>
+        <div id="mapNote" hidden><span id="plane"></span><div id="mapNoteBody"></div></div>
+      </div>
+      <div id="north">N<svg width="22" height="24" viewBox="0 0 22 24"><path fill="#f35456" d="M11 1L20 23L11 18Z"/><path fill="#33415a" d="M11 1L2 23L11 18Z"/></svg></div>
+      <div id="controls">
+        <div><button id="fullScreen" title="地图全屏 (F11)" aria-label="地图全屏" aria-pressed="false"><i data-icon="Maximize"></i></button><button id="fit" title="查看全线 (F)" aria-label="查看全线"><i data-icon="LocateFixed"></i></button></div>
+        <div><button id="plus" aria-label="放大" title="放大"><i data-icon="Plus"></i></button><button id="minus" aria-label="缩小" title="缩小"><i data-icon="Minus"></i></button></div>
+      </div>
+      <div id="legend"><button id="openPlay" title="打开航线播放（空格）"><i data-icon="Play"></i>航线播放</button><button id="entryView" hidden title="从侧面查看起飞段"><i data-icon="PlaneTakeoff"></i>起飞段</button><div id="legendPoints"></div><div id="pointHover" hidden></div></div>
+      <div id="cameraModes" role="group" aria-label="播放视角" hidden>
+        <button data-camera="route" class="on" title="航线全景" aria-pressed="true"><i data-icon="Route"></i><span>航线</span></button>
+        <button data-camera="fpv" title="默认沿航线看前方，可切换到机头或云台"><i data-icon="Eye"></i><span>第一视角</span></button>
+        <button data-camera="chase" title="跟随飞机，可选择沿航线看前方或跟随机头转动"><i data-icon="Orbit"></i><span>跟随</span></button>
+        <button data-camera="model" title="旋转查看机身和三轴云台"><i data-icon="Box"></i><span>机模</span></button>
+      </div>
+      <button id="gimbalView" hidden aria-pressed="false">云台特写</button>
+      <button id="studioLab" hidden title="手动控制与一键演示"><i data-icon="SlidersHorizontal"></i>功能测试</button>
+      <div id="poseReadout" hidden></div>
+      <div id="cameraStatus" title="机模支持拖动旋转、滚轮缩放、双击复位" hidden></div>
+      <select id="pilotLens" hidden aria-label="第一视角镜头">
+        <option value="course">航向引导</option>
+        <option value="nose">机头平视</option>
+        <option value="wide">云台广角</option>
+        <option value="auto">云台变焦</option>
+        <option value="raw">原始指令</option>
+      </select>
+      <select id="chaseLens" hidden aria-label="跟随视角方向">
+        <option value="course">航向跟随</option>
+        <option value="nose">机尾跟随</option>
+        <option value="north">固定朝北</option>
+      </select>
+      <span id="source"></span>
+    </div>
+    <section class="panel" id="player" hidden aria-label="航线播放">
+      <div class="playTop">
+        <strong id="playPhase"></strong>
+        <span id="turnPolicy" hidden></span>
+        <span id="playMode">规划模拟</span>
+        <button id="playInfo" aria-label="播放计算说明" title="播放计算说明"><i data-icon="Info"></i></button>
+        <div class="actionStrip"><span id="shutter" title="拍照" aria-label="拍照" hidden><i data-icon="Camera"></i></span><b id="nowAction"></b><div id="playActions"></div></div>
+        <div id="rangePick">
+          <label id="fromHome" hidden><input type="checkbox" id="withHome">含起飞</label>
+          <label title="起始航点"><input id="rangeA" type="number" min="1" aria-label="起始航点"></label>
+          <i data-icon="ArrowRight"></i><label title="结束航点"><input id="rangeB" type="number" min="1" aria-label="结束航点"></label>
+          <button id="finishButton" hidden title="结束动作设置"><i data-icon="House"></i><span></span></button>
+          <button id="rangeAll" title="恢复全部航点" aria-label="恢复全部航点"><i data-icon="RotateCcw"></i></button>
+        </div>
+        <button id="closePlay" title="关闭播放" aria-label="关闭播放"><i data-icon="X"></i></button>
+      </div>
+      <div id="liveData"></div>
+      <div class="playBar">
+        <button id="playPrev" title="上一个航点" aria-label="上一个航点"><i data-icon="SkipBack"></i></button>
+        <button id="playToggle" class="primary" title="播放或暂停（空格）"></button>
+        <button id="playNext" title="下一个航点" aria-label="下一个航点"><i data-icon="SkipForward"></i></button>
+        <output id="elapsed"></output>
+        <div id="seekBox"><canvas id="ticks"></canvas><input type="range" id="seek" min="0" step="any" value="0" aria-label="播放进度"></div>
+        <button id="rangeTime" title="查看播放用时明细"><span id="timeScope"></span><span id="total"></span></button>
+        <button id="simOpen" aria-label="飞行仿真设置" aria-pressed="false"><i data-icon="Gauge"></i><span>仿真</span></button>
+        <select id="rate" aria-label="回放倍速"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option><option value="16">16×</option></select>
+      </div>
+    </section>
+    <div class="panel profile">
+      <div class="chartbar"><b><i data-icon="ChartSpline"></i>高度剖面</b><span id="basis"></span><div id="keys"></div>
+        <button id="shrink" aria-expanded="true" aria-controls="chart" aria-label="高度剖面" title="折叠或展开高度剖面"><i data-icon="ChevronDown"></i></button>
+      </div>
+      <div id="chart"></div>
+    </div>
+  </section>
+  <aside class="panel" id="sidebar">
+    <nav><button data-tab="0">航点详情</button><button data-tab="1">航点列表</button><button data-tab="2">航线参数</button></nav>
+    <div class="pointTitle" id="pointBar" hidden>
+      <span class="pin" id="pointNumber"></span>
+      <div class="currentPoint" aria-live="polite" aria-atomic="true">
+        <div><b id="pointName"></b><span class="count" id="pointCount"></span></div>
+        <div id="pointHeight"></div>
+      </div>
+      <button id="prev" title="上一航点 (←)" aria-label="上一航点"><i data-icon="ChevronLeft"></i></button>
+      <button id="next" title="下一航点 (→)" aria-label="下一航点"><i data-icon="ChevronRight"></i></button>
+    </div>
+    <div id="content"></div>
+  </aside>
+</main>
+<!--LAB-->
+<dialog id="survey">
+  <button id="surveyClose" aria-label="关闭"><i data-icon="X"></i></button>
+  <h2>本地三维数据</h2>
+  <p id="surveyState"></p>
+  <div id="parkData" hidden><b>南京产业园 · 建筑与地形</b>
+    <p>GlobalBuildingAtlas 估计楼高，配套 SRTM 地形。仅供非商业研究，CC BY-NC 4.0。模型有缺漏，不能用于净空判断。</p>
+    <button id="loadPark" class="primary">加载园区参考模型</button>
+  </div>
+  <h3>导入测绘数据</h3>
+  <p>支持 WGS84 经纬度、正北向、单波段 GeoTIFF，单位米。请先核对高程基准。DSM 已包含地物，加载后关闭楼模。GeoJSON 建筑采用经纬度和 height 字段。</p>
+  <div class="surveyActions">
+    <select id="zDatum" aria-label="栅格高度基准"><option value="">选择高度基准</option><option value="EGM96">EGM96 海拔</option><option value="WGS84">WGS84 椭球高</option></select>
+    <button data-kind="DEM">地形 DEM</button><button data-kind="DSM">地表 DSM</button>
+    <button data-kind="geo">建筑 GeoJSON</button><button id="removeSurvey">清除本地图层</button>
+  </div>
+  <input type="file" id="surveyInput" hidden>
+  <p id="surveyError" role="status"></p>
+</dialog>
+<dialog id="roofEdit">
+  <form id="roofForm">
+    <h2>按实测值校准这栋楼</h2>
+    <p id="roofTarget"></p>
+    <div class="surveyActions">
+      <select id="roofMode" aria-label="实测高度基准">
+        <option value="height">楼高 · 相对楼底</option>
+        <option value="EGM96">楼顶 · EGM96 海拔</option>
+        <option value="WGS84">楼顶 · WGS84 椭球高</option>
+      </select>
+      <input id="roofValue" aria-label="实测值（米）" type="number" step="any" required placeholder="实测值（米）">
+    </div>
+    <p>请核对标出的轮廓。相对楼高从模型楼底量起，楼顶绝对高度可直接定位屋顶。仅影响本次航线的这个模型，切换航线后清除，不修改原文件。</p>
+    <p id="roofError" role="alert"></p>
+    <div class="surveyActions">
+      <button type="submit" class="primary">应用</button>
+      <button type="button" id="roofUndo">恢复原值</button>
+      <button type="button" id="roofCancel">取消</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="timing" aria-labelledby="timingTitle">
+  <form method="dialog"><button aria-label="关闭用时明细"><i data-icon="X"></i></button></form>
+  <h2 id="timingTitle"></h2>
+  <div id="timingBody"></div>
+  <details id="motionSettings">
+    <summary><i data-icon="Gauge"></i>启停估算<i data-icon="ChevronDown"></i></summary>
+    <form id="accelForm">
+      <label for="accel">加减速度</label><input type="number" min="0.01" step="any" id="accel" placeholder="未设置"> m/s²
+      <button type="button" id="resetAccel">关闭</button><button class="primary">应用</button>
+    </form>
+    <p>选填实测值。对航点间飞行按相同加减速度估算，短航段可能达不到设定速度。只影响本航线模拟，不写入文件。</p>
+  </details>
+</dialog>
+<dialog id="simDialog" aria-labelledby="simTitle">
+  <button id="simClose" autofocus aria-label="关闭仿真设置"><i data-icon="X"></i></button>
+  <h2 id="simTitle">飞行仿真</h2>
+  <form id="simulation">
+    <div class="simGroup"><b>平滑启停</b><small>S 曲线</small></div>
+    <div class="simInputs">
+      <label>加速度<input name="accel" type="number" required step="any" min="0.05" max="30">m/s²</label>
+      <label title="加速度每秒最多变化多少，调小后启停更柔和">加加速度<input name="jerk" type="number" required step="any" min="0.05" max="100">m/s³</label>
+      <label>机头转速<input name="yaw" type="number" required step="any" min="1" max="360">°/s</label>
+      <label>云台转速<input name="gimbal" type="number" required step="any" min="1" max="360">°/s</label>
+    </div>
+    <p id="simLimits"></p>
+    <div class="simGroup"><b>相机响应</b><small>拍照含对焦和曝光</small></div>
+    <div class="simInputs cameraInputs">
+      <label>变焦<input name="zoom" type="number" required step="any" min="0" max="60">秒</label>
+      <label title="仅用于文件中的独立对焦指令">独立对焦<input name="focus" type="number" required step="any" min="0" max="60">秒</label>
+      <label>拍照<input name="takePhoto" type="number" required step="any" min="0" max="60">秒</label>
+    </div>
+    <p>每条指令默认 0.5 秒。仅在文件另有对焦指令时单独计时，填 0 可关闭该项。</p>
+    <div class="simGroup"><button id="simOff" type="button">关闭仿真</button><button id="simReset" type="button">恢复默认</button><button class="primary">应用仿真</button></div>
+  </form>
+</dialog>
+<dialog id="finishDialog" aria-labelledby="finishTitle">
+  <button id="closeFinish" autofocus aria-label="关闭"><i data-icon="X"></i></button>
+  <h2 id="finishTitle"></h2>
+  <form id="finishForm">
+    <div class="finishRow"><label><input type="checkbox" id="useFinish"> 播放结束动作</label><small id="finishField"></small></div>
+    <div id="homeImport" hidden>
+      <input type="file" hidden id="homeFile" accept=".kmz,.kml,.wpml">
+      <button type="button" id="pickHome"><i data-icon="FolderOpen"></i>从其他航线读取 H</button>
+      <button type="button" id="clearHome">清除</button>
+      <p id="homeName"></p>
+    </div>
+    <p id="finishNote" role="status"></p>
+    <div class="finishSpeeds">
+      <label>水平<input required id="endAcross" type="number" min="0.1" step="any">m/s</label>
+      <label>上升<input required id="endUp" type="number" min="0.1" step="any">m/s</label>
+      <label>下降<input required id="endDown" type="number" min="0.1" step="any">m/s</label>
+    </div>
+    <p>速度仅供估算，默认水平速度取巡航速度，缺失时用 5 m/s。升降默认 3、2 m/s。未模拟动态避障、备降和精确入舱。</p>
+    <div class="finishRow"><small>仅本次预览，不修改 KMZ</small><button class="primary" id="applyFinish">应用</button></div>
+  </form>
+</dialog>
+<dialog id="playHelp">
+  <form method="dialog"><button title="关闭"><i data-icon="X"></i></button></form>
+  <h2>航线播放 · 规划模拟</h2>
+  <p>起止编号包含两端动作。正向播放到末点时，按 finishAction 附加可模拟的结束动作。紫色区间为估算，点结束航点旁的按钮可关闭或调整速度。缺少 H 时可从同机场的另一份航线读取。反向选择时仅按航点区间倒放，不生成反向航线。全线默认从可用的 H 起飞，绿色为起飞段。取消“含起飞”可从首点开始。空格播放或暂停，拖动进度条定位，点动作标签暂停核对指令。</p>
+  <p>有明确航点转弯设置的航线默认使用 S 曲线加减速。飞行中，航点编号旁的标签表示目标点的策略，悬停和拍摄期间表示当前点的策略。悬停按指定秒数计时，单纯到点停不添加等待。机头平滑过渡只控制朝向。</p>
+  <p>点击「仿真」调整估算参数或切换为匀速预览。点击总时长查看计时明细及异常截距。曲线按采样弧长估算，短航段可能达不到设定速度。曲线到点停会经过原点并减速至零。仅协调转弯在截距有效时可绕过航点。倍速只改变播放进度。</p>
+  <p>仿真时变焦、独立对焦和拍照默认每条指令各 0.5 秒。普通和定向拍照已含相机自身的对焦与曝光。过点不停和间隔拍照不增加停留时间。计时、计距拍照从起点后第一个完整间隔开始估算。缺少高度时只模拟水平位置。</p>
+  <p>绿色箭头指向机头，琥珀色视线表示云台指向示意。机头以正北为 0°，云台依文件参考方向。手动控制、缺失参数显示为“—”。没有飞行日志时，无法复原飞机实际姿态、速度和曝光时间。</p>
+  <p>第一视角和跟随默认沿航线看前方，悬停和垂直升降时保持水平朝向，转弯提前平滑过渡。右上小图上方与画面前方一致，红色标北，绿色箭头为模拟机头。左上角可改为机头平视、云台广角、云台变焦或原始指令。跟随还可选机尾跟随或固定朝北。</p>
+  <p>导航镜头固定广角，1 倍速下水平转速上限为 45°/秒。机模和底栏按指令显示，导航镜头的平滑不改动机头和云台指令。底栏保留航线指令值。核对拍摄朝向和焦距时选「原始指令」并点选动作，该模式切换时可能跳变。云台旋转缺少北向基准时保留原偏航，缺少云台角时使用机头方向、俯视 15°，未给焦距使用参考广角。按机型的镜头视场估算变焦，缺少对应镜头资料时使用 M4TD 参考值，不能模拟真实红外、曝光、镜头畸变或还原现场细节。跟随和机模视图可拖动旋转、滚轮缩放、双击复位。</p>
+  <p>点击文件名旁的机型查看来源和适配参数。未指定机型时默认 M4TD。M3D、M4D 分别共用 M3TD、M4TD 外观，其他缺少对应外观的机型会标注替代。本机有 CAD 缓存时优先显示大疆工程模型，4TD 使用 4D 系列文件。无缓存时使用按公开尺寸重建的示意模型。材质、镜头反光和旋翼为模拟效果，关节轴心为估算值。</p>
+  <p>第一视角和跟随视角中，黄实线为当前航段，蓝线为后续航段，浅色虚线为已过航段。黄虚线只指示目标方向。右上小图显示航点编号和剩余高差。引导图形可能穿过地物显示，不能用于判断净空。</p>
+  <p>打开「机模 → 云台特写」可查看三轴动作。机身俯仰、横滚由规划速度变化估算。云台关节角包含对机身倾斜的补偿，可能与底部的航线角度不同。平滑预览只影响画面，不改变航线时间。</p>
+  <ul id="playNotes"></ul>
+</dialog>
+<dialog id="guide">
+  <button id="close" title="关闭"><i data-icon="X"></i></button>
+  <h2>使用说明</h2>
+  <h3>打开本地航线</h3>
+  <p>拖入文件，或按 Ctrl + O 选择 KMZ、WPML 或 KML。优先读取大疆 waylines.wpml，同时从 template.kml 补充任务配置。普通 KML 支持点和折线。多条航线可在文件名旁切换。</p>
+  <h3>全屏与播放</h3>
+  <p>按 F11 进入地图全屏，Esc 退出，F 查看全线。点地图左下角“航线播放”设置起止航点，空格播放或暂停。时间轴按规划参数模拟，点击信息图标查看计算说明。</p>
+  <h3>查看航点</h3>
+  <p>打开航点列表或按 Ctrl + G 查找。输入 H 可定位参考起飞点。输入 12 定位第 12 个航点，输入“索引 0”查找原始索引，也可以搜索名称、拍摄标签或拍照后缀。按 G 定位当前航点，按 F 恢复全线视图。</p>
+  <p>点击地图、列表或剖面上的点，按 ← / → 切换航点，按 F 显示全线。原名缺失时自动编号。参考起飞点用 H 标注。文件索引见详情和 CSV。</p>
+  <h3>航点名称与动作</h3>
+  <p>支持常见名称字段及 Maicro 扩展名称。安全点可能同名，使用编号区分。旋转时保留原有编号，空间不足时只显示圆点。缩放或平移会重新选择标注。</p>
+  <p>“指令数”统计动作条目。点击动作查看触发条件、参数含义和原始字段。拍照后缀用于命名，镜头类型决定保存哪些影像。数字编码含义不明确时会显示原值。</p>
+  <h3>在线楼模</h3>
+  <p>从“三维数据”开启“在线楼模”，按视野从 Source Cooperative 读取 GlobalBuildingAtlas 估算建筑（Zhu 等，TUM，CC BY-NC 4.0），仅限非商业用途。悬停右下角可看分段请求量。未匹配到楼模不能推断现场没有建筑。范围太大时请定位航点或放大。</p>
+  <h3>联网核对地表与楼高</h3>
+  <p>在“航点详情”点“联网核对”。按区域从 AWS 读取 Copernicus GLO-30、从 PROJ 读取 EGM2008 格网、从 Zenodo 读取 CNBH-10m（Wu 等，2020 年数据，CC BY 4.0）。服务商可以看到分块请求。只有整条绝对高度航线及参考点均有覆盖时才可切换三维地表。新地表包含部分地物，切换后暂停叠加楼模。</p>
+  <p>Copernicus DEM © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018 provided under COPERNICUS by the European Union and ESA, all rights reserved.</p>
+  <h3>本地三维数据</h3>
+  <p>打开航线，从“三维数据”进入“本地三维数据”。可选择园区参考模型，或导入 GeoTIFF 和 GeoJSON。地形 DEM 与建筑可组合显示，地表 DSM 已包含地物，不能重复叠楼。切换航线会清空本地图层。</p>
+  <h3>三维视图</h3>
+  <p>导入后在“三维数据”中开启“地形与基础楼模”。左键拖动旋转和俯仰，右键拖动平移，滚轮缩放。地图和剖面都按水平与垂直等比显示，透视会使远处物体看起来更小。地形格网间距反映采样密度，细小山脊和缺少数据的建筑可能无法显示。</p>
+  <p>“航点详情”按选中点的水平位置匹配已绘制的建筑。点“标出楼顶”高亮模型。投影落在轮廓内时可对照估算楼顶高差，轮廓外仅显示 100 米内最近楼模的水平距离和估高。地形和楼高均可能存在误差，无法据此确认飞行净空。</p>
+  <p>蓝白圆环为选中点在地形上的投影。点击“2D 核对落点”用十字准星核对位置。高德显示坐标为本地换算的 GCJ-02，保留文件中的 WGS84 坐标。</p>
+  <h3>从参考起飞点到首航点</h3>
+  <p>匹配机场调度系统双航点复飞格式且缺少参考起飞点时，H 按首点位置和安全起飞高度推算。橙线为起飞示意，蓝线连接两个原航点。航点列表中可单独定位推算机场。推算结果未经实测核验。</p>
+  <p>点“起飞段”查看侧视图。橙色表示垂直升降，绿色表示平飞或斜飞。按文件模式和高度从参考点模拟起飞，空中接续、避障、实际机场位置和固件差异不在模拟范围内。资料不足时仅显示已知位置。F 恢复全线。</p>
+  <p>山地示例使用真实高程和模拟航线。地形、建筑和起飞点数据可能不完整，估算离地高度未扣除建筑或植被。航线始终显示在模型上方，不能据此判断净空。</p>
+  <h3>高度和距离</h3>
+  <p>“航点详情”和“航线参数”先显示原文件高度及基准。展开“原始字段与换算”可核对执行文件、规划模板和计算过程。换算只用于理解，不改写原文件。安全起飞高度、返航高度均相对实际起飞点，机场起飞时以机场起飞位置为零。文件参考点 H 只用于规划估算。</p>
+  <p>剖面蓝线表示文件高度，绿线表示换算到同一基准的地形。椭球高通过 EGM96 网格换算为海拔。基准不明、缺少参考点或地形时会省略无法比较的数值。顶部显示水平距离。全线预计用时与全线播放共用三维航段及动作计时，点击时间可查看明细和文件标注时长。</p>
+  <h3>机模测试</h3>
+  <p>点击顶部「机模测试」或机模视角的「功能测试」。可手动改变机身姿态、云台俯仰与焦距，也可一键演示。取景来自本地虚拟场景，独立于任务航线。云台随航向转动，自动补偿机身倾斜。各档位间按视场角插值，拍照含 0.5 秒模拟对焦与曝光。结果只保留在当前窗口内，不连接设备。</p>
+  <h3>离线与隐私</h3>
+  <p>导入后默认离线。选择在线底图后，高德或 Esri 提供底图，三维模式还会向 OpenFreeMap 和 AWS 请求建筑和地形瓦片。文件在本机解析，详情与 CSV 保留原坐标。</p>
+  <button id="reset" class="primary">山地示例</button> <button id="park">公园示例</button>
+</dialog>
+<div id="toolTip" role="tooltip" hidden></div>
+<div id="drop" hidden>松开以查看航线</div><div id="toast" role="status" hidden></div>
+<script>/*JS*/</script>
+</body></html>
